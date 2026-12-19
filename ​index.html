@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#070a12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Trade Up – A Scrap-Punk World (v5)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070a12;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+    }
+    .font-display { font-family: 'Chakra Petch', sans-serif; }
+
+    /* Titelbildschirm mit 13209.png */
+    #start-overlay {
+      background-image: linear-gradient(rgba(7, 10, 18, 0.58), rgba(7, 10, 18, 0.78)), url('13209.png');
+      background-size: cover;
+      background-position: center;
+    }
+
+    /* 16:9 Spielbrett-Container mit 13206.png */
+    .board-stage {
+      position: relative;
+      width: min(86vw, 1180px);
+      aspect-ratio: 16 / 9;
+      max-height: 76vh;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.85), 0 0 0 2px rgba(148, 163, 184, 0.25);
+    }
+    .board-bg {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* Absolute Prozent-Positionierung für Spielfiguren & Abzweigungen */
+    .board-token {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 800;
+      font-size: 13px;
+      color: #070a12;
+      border: 2.5px solid #070a12;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.85);
+      transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1), top 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s ease;
+      z-index: 20;
+    }
+    .board-token.is-turn {
+      width: 32px;
+      height: 32px;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 18px rgba(255,255,255,0.9), 0 4px 12px rgba(0,0,0,0.9);
+      z-index: 30;
+    }
+
+    .branch-hotspot {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 52px;
+      height: 52px;
+      border-radius: 9999px;
+      border: 3.5px solid #22d3ee;
+      background: rgba(34, 211, 238, 0.28);
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.9);
+      cursor: pointer;
+      z-index: 40;
+      animation: pulseBranch 1s ease-in-out infinite;
+    }
+    @keyframes pulseBranch {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.95; }
+      50% { transform: translate(-50%, -50%) scale(1.18); opacity: 0.65; }
+    }
+
+    /* 4 Spieler-Zonen an den Kanten (echter Uhrzeigersinn: P1 Unten -> P2 Links -> P3 Oben -> P4 Rechts) */
+    .player-edge {
+      position: fixed;
+      z-index: 35;
+      background: rgba(11, 15, 25, 0.94);
+      border: 2.5px solid rgba(148, 163, 184, 0.28);
+      border-radius: 16px;
+      padding: 8px 10px;
+      backdrop-filter: blur(10px);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .player-edge.active-edge {
+      border-color: var(--p-color);
+      box-shadow: 0 0 26px color-mix(in srgb, var(--p-color) 55%, transparent), inset 0 0 14px color-mix(in srgb, var(--p-color) 18%, transparent);
+    }
+    .edge-bottom {
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(64vw, 680px);
+    }
+    .edge-left {
+      left: 8px;
+      top: 50%;
+      transform: translate(-38%, -50%) rotate(90deg);
+      width: min(50vh, 430px);
+    }
+    .edge-top {
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%) rotate(180deg);
+      width: min(64vw, 680px);
+    }
+    .edge-right {
+      right: 8px;
+      top: 50%;
+      transform: translate(38%, -50%) rotate(-90deg);
+      width: min(50vh, 430px);
+    }
+
+    /* Aktions-Menü direkt am aktiven Spieler */
+    .edge-action-bar {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    /* Verdeckte Kartenstapel */
+    .card-back {
+      width: 14px;
+      height: 21px;
+      border-radius: 3px;
+      background: linear-gradient(135deg, #475569, #1e293b);
+      border: 1px solid #94a3b8;
+      display: inline-block;
+      margin-right: -6px;
+    }
+    .card-back.action-back {
+      background: linear-gradient(135deg, #7e22ce, #3b0764);
+      border-color: #f472b6;
+    }
+
+    /* Hold-to-Peek Sichtschutz */
+    .peek-drawer {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      background: rgba(6, 9, 16, 0.98);
+      border: 2px solid var(--p-color);
+      border-radius: 12px;
+      padding: 9px;
+      z-index: 95;
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.92);
+      pointer-events: none;
+    }
+
+    /* Blinken bei Sieg/Niederlage */
+    @keyframes flashGreen {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); border-color: var(--p-color); }
+      25%, 75% { box-shadow: 0 0 44px 10px rgba(34, 197, 94, 0.95), inset 0 0 28px rgba(34, 197, 94, 0.55); border-color: #22c55e; }
+    }
+    @keyframes flashRed {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); border-color: var(--p-color); }
+      25%, 75% { box-shadow: 0 0 44px 10px rgba(239, 68, 68, 0.95), inset 0 0 28px rgba(239, 68, 68, 0.55); border-color: #ef4444; }
+    }
+    .flash-win { animation: flashGreen 1.2s ease-in-out 2; }
+    .flash-lose { animation: flashRed 1.2s ease-in-out 2; }
+
+    /* Slot-Machine-Würfelwalzen */
+    .slot-window {
+      width: 96px;
+      height: 92px;
+      overflow: hidden;
+      border-radius: 18px;
+      background: linear-gradient(180deg, #090d16 0%, #162033 50%, #090d16 100%);
+      border: 3px solid #38bdf8;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.9), 0 0 20px rgba(56, 189, 248, 0.35);
+      margin: 0 auto;
+      position: relative;
+    }
+    .slot-window.adv-green {
+      border-color: #22c55e;
+      background: linear-gradient(180deg, #052e16 0%, #14532d 50%, #052e16 100%);
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.8), 0 0 26px rgba(34, 197, 94, 0.65);
+    }
+    .slot-window.dis-red {
+      border-color: #ef4444;
+      background: linear-gradient(180deg, #450a0a 0%, #7f1d1d 50%, #450a0a 100%);
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.8), 0 0 26px rgba(239, 68, 68, 0.65);
+    }
+    .slot-window::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(0,0,0,0.55) 0%, transparent 25%, transparent 75%, rgba(0,0,0,0.55) 100%);
+    }
+    .slot-strip {
+      display: flex;
+      flex-direction: column;
+      transform: translateY(0px);
+      will-change: transform;
+    }
+    .slot-cell {
+      width: 100%;
+      height: 86px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 3.3rem;
+      font-weight: 800;
+      color: #f8fafc;
+      text-shadow: 0 0 12px rgba(255,255,255,0.45);
+    }
+
+    /* Fliegende verdeckte Karte (Mitte -> Spieler) */
+    .flying-card {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 58px;
+      height: 82px;
+      border-radius: 10px;
+      z-index: 160;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 800;
+      font-size: 1.5rem;
+      transform: translate(-50%, -50%) scale(1.1) rotate(0deg);
+      transition: transform 0.78s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.78s ease;
+    }
+    .flying-card.scrap-card {
+      background: linear-gradient(145deg, #334155, #0f172a);
+      border: 2.5px solid #cbd5e1;
+      color: #e2e8f0;
+      box-shadow: 0 0 28px rgba(148, 163, 184, 0.75);
+    }
+    .flying-card.action-card {
+      background: linear-gradient(145deg, #7e22ce, #2e1065);
+      border: 2.5px solid #f472b6;
+      color: #fce7f3;
+      box-shadow: 0 0 28px rgba(236, 72, 153, 0.85);
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b1120; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+  </style>
+</head>
+<body class="text-slate-100">
+
+  <!-- Top-Menüleiste -->
+  <div class="fixed top-2.5 left-2.5 z-50 flex items-center gap-2">
+    <button type="button" onclick="openLexikonModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-900/95 hover:bg-slate-800 border border-slate-600/80 text-[11px] font-bold text-cyan-300 shadow-lg active:scale-95 transition">
+      📘 Lexikon &amp; Regeln
+    </button>
+    <button type="button" onclick="openStatsModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-900/95 hover:bg-slate-800 border border-slate-600/80 text-[11px] font-bold text-amber-300 shadow-lg active:scale-95 transition">
+      📈 Statistik-Graph
+    </button>
+  </div>
+  <div class="fixed top-2.5 right-2.5 z-50 flex items-center gap-2">
+    <div id="round-badge" class="px-2.5 py-1.5 rounded-lg bg-slate-900/95 border border-slate-700 text-[11px] font-display font-bold text-slate-200">
+      RUNDE 1
+    </div>
+    <button type="button" onclick="showStartScreen()" class="px-2.5 py-1.5 rounded-lg bg-slate-900/95 hover:bg-red-900/80 border border-slate-600/80 text-[11px] font-bold text-slate-300 active:scale-95 transition">
+      ↻ Menü
+    </button>
+  </div>
+
+  <!-- Zentrales 16:9 Spielbrett mit 13206.png -->
+  <main class="fixed inset-0 flex items-center justify-center pointer-events-none">
+    <div id="board-stage" class="board-stage pointer-events-auto">
+      <img src="13206.png" alt="Trade Up Spielbrett" class="board-bg" onerror="this.style.opacity='0.15';" />
+      <div id="branch-layer" class="absolute inset-0"></div>
+      <div id="tokens-layer" class="absolute inset-0"></div>
+    </div>
+  </main>
+
+  <!-- 4 Spieler-Zonen -->
+  <div id="player-edges"></div>
+
+  <!-- Toast-Meldungen -->
+  <div id="toast" class="pointer-events-none fixed left-1/2 top-14 -translate-x-1/2 z-[150] opacity-0 transition-opacity duration-200">
+    <div id="toast-text" class="px-4 py-2 rounded-xl bg-slate-900/95 border border-cyan-400/80 text-cyan-200 font-semibold text-xs shadow-2xl"></div>
+  </div>
+
+  <!-- Start-Screen Overlay mit 13209.png -->
+  <div id="start-overlay" class="fixed inset-0 z-[120] flex items-center justify-center p-4">
+    <div class="w-full max-w-xl rounded-3xl bg-[#0b101d]/88 backdrop-blur-md border border-cyan-500/50 p-6 sm:p-7 text-center shadow-[0_0_60px_rgba(0,0,0,0.85)]">
+      <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[10px] font-bold tracking-widest uppercase mb-2">
+        Tabletop Hot-Seat Edition • Version 5
+      </div>
+      <h1 class="font-display text-4xl sm:text-5xl font-extrabold tracking-wider text-white drop-shadow-[0_0_16px_rgba(34,211,238,0.6)]">
+        TRADE UP
+      </h1>
+      <p class="font-display text-xs sm:text-sm text-cyan-300 tracking-widest uppercase mt-0.5 mb-5">
+        A Scrap-Punk World
+      </p>
+
+      <div class="mb-4">
+        <div class="text-xs font-semibold text-slate-200 mb-2">Spieleranzahl wählen (Uhrzeigersinn):</div>
+        <div class="grid grid-cols-3 gap-2.5 max-w-xs mx-auto">
+          <button type="button" onclick="selectPlayerCount(2)" data-pc="2" class="pc-btn py-2 rounded-xl border border-slate-600 bg-slate-800/85 font-display font-bold text-lg transition active:scale-95">2</button>
+          <button type="button" onclick="selectPlayerCount(3)" data-pc="3" class="pc-btn py-2 rounded-xl border border-slate-600 bg-slate-800/85 font-display font-bold text-lg transition active:scale-95">3</button>
+          <button type="button" onclick="selectPlayerCount(4)" data-pc="4" class="pc-btn py-2 rounded-xl border border-cyan-400 bg-cyan-500/25 text-cyan-200 font-display font-bold text-lg transition active:scale-95">4</button>
+        </div>
+        <div id="pc-hint" class="text-[11px] text-slate-300 mt-1.5">Uhrzeigersinn: Unten → Links → Oben → Rechts</div>
+      </div>
+
+      <!-- Optionale Namenseingabe -->
+      <div id="name-inputs" class="grid grid-cols-2 gap-2 mb-5 max-w-md mx-auto"></div>
+
+      <button type="button" onclick="startNewGame()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-display font-extrabold text-lg tracking-wider shadow-lg active:scale-[0.98] transition">
+        SPIEL STARTEN
+      </button>
+
+      <button type="button" id="btn-resume" onclick="resumeSavedGame()" class="hidden w-full mt-2.5 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-amber-400/60 text-amber-300 font-display font-bold text-sm tracking-wider active:scale-[0.98] transition">
+        ▶ SPIEL FORTSETZEN
+      </button>
+    </div>
+  </div>
+
+  <!-- Generisches Modal -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-[110] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="modal-box" class="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl bg-[#101624] border border-slate-600/90 p-5 shadow-2xl transition-transform duration-300"></div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * TRADE UP – A SCRAP-PUNK WORLD | VERSION 5 (16:9 HOT-SEAT PWA)
+     *************************************************************************/
+    const SAVE_KEY = 'trade_up_scrap_punk_save_v5';
+
+    // Echter Uhrzeigersinn: P1 (Unten) -> P2 (Links) -> P3 (Oben) -> P4 (Rechts)
+    const PLAYER_META = [
+      { id: 0, defaultName: 'Spieler 1', color: '#22d3ee', edgeClass: 'edge-bottom', rotateDeg: 0 },
+      { id: 1, defaultName: 'Spieler 2', color: '#a3e635', edgeClass: 'edge-left',   rotateDeg: 90 },
+      { id: 2, defaultName: 'Spieler 3', color: '#e879f9', edgeClass: 'edge-top',    rotateDeg: 180 },
+      { id: 3, defaultName: 'Spieler 4', color: '#fbbf24', edgeClass: 'edge-right',  rotateDeg: -90 }
+    ];
+
+    /**
+     * Exakte Prozent-Koordinaten passend zu 13206.png
+     */
+    const BOARD_MAP = {
+      // SCHROTTPLATZ (9 Felder, Grau)
+      scrap_1: { x: 34.4, y: 76.2, type: 'scrap',  next: ['scrap_2'] },
+      scrap_2: { x: 22.3, y: 81.4, type: 'scrap',  next: ['scrap_3'] },
+      scrap_3: { x: 11.9, y: 73.7, type: 'scrap',  next: ['scrap_4'] },
+      scrap_4: { x: 8.3,  y: 55.6, type: 'scrap',  next: ['scrap_5'] },
+      scrap_5: { x: 10.7, y: 36.2, type: 'scrap',  next: ['scrap_6'] },
+      scrap_6: { x: 19.3, y: 21.1, type: 'scrap',  next: ['scrap_7'] },
+      scrap_7: { x: 29.5, y: 16.5, type: 'scrap',  next: ['scrap_8'] },
+      scrap_8: { x: 38.0, y: 21.1, type: 'scrap',  next: ['scrap_9'] },
+      scrap_9: { x: 44.0, y: 30.8, type: 'scrap',  next: ['city_1'] },
+
+      // STADT / STRASSE (5 Felder, Weiß)
+      city_1:  { x: 51.0, y: 38.2, type: 'city',   next: ['city_2'] },
+      city_2:  { x: 61.2, y: 36.8, type: 'city',   next: ['city_3', 'pawn_1'], branchLabel: ['Stadtstraße weiter', 'Pfandleihhaus'] },
+      city_3:  { x: 67.9, y: 44.3, type: 'city',   next: ['city_4'] },
+      city_4:  { x: 74.9, y: 57.4, type: 'city',   next: ['city_5', 'lux_1'], branchLabel: ['Stadtstraße weiter', 'Edelhändler'] },
+      city_5:  { x: 76.7, y: 73.1, type: 'city',   next: ['party_1'] },
+
+      // PFANDLEIHHAUS (5 Felder, Grün)
+      pawn_1:  { x: 66.1, y: 24.4, type: 'pawn',   next: ['pawn_2'] },
+      pawn_2:  { x: 75.2, y: 16.6, type: 'pawn',   next: ['pawn_3'] },
+      pawn_3:  { x: 84.8, y: 22.8, type: 'pawn',   next: ['pawn_4'] },
+      pawn_4:  { x: 86.4, y: 37.9, type: 'pawn',   next: ['pawn_5'] },
+      pawn_5:  { x: 82.0, y: 50.8, type: 'pawn',   next: ['city_4'] },
+
+      // EDELHÄNDLER (3 Felder, Gold) -> direkt zu party_1
+      lux_1:   { x: 84.0, y: 68.1, type: 'luxury', next: ['lux_2'] },
+      lux_2:   { x: 90.5, y: 81.3, type: 'luxury', next: ['lux_3'] },
+      lux_3:   { x: 79.3, y: 88.2, type: 'luxury', next: ['party_1'] },
+
+      // PARTYSTRASSE (4 Felder, Rot) -> party_4 ist Startfeld
+      party_1: { x: 68.5, y: 87.3, type: 'party',  next: ['party_2'] },
+      party_2: { x: 60.5, y: 87.0, type: 'party',  next: ['party_3'] },
+      party_3: { x: 53.8, y: 76.2, type: 'party',  next: ['party_4'] },
+      party_4: { x: 47.7, y: 63.1, type: 'party',  next: ['scrap_1'], isStartPos: true }
+    };
+
+    const ZONE_LABELS = {
+      scrap: 'Schrottplatz',
+      city: 'Stadtstraße',
+      pawn: 'Pfandleihhaus',
+      luxury: 'Edelhändler',
+      party: 'Partystraße'
+    };
+
+    // Karten-Datenbanken (Waffen/Schilde mit entkoppelten €-Werten)
+    const SCRAP_POOL = [
+      { name: 'Röhren-TV (Defekt)', kind: 'scrap', cat: 'Elektronik', value: 120, desc: 'Altes Flimmergerät mit etwas Kupfer.' },
+      { name: 'Kupferkabel-Bündel', kind: 'scrap', cat: 'Elektronik', value: 450, desc: 'Sauber abisolierte Starkstromleitung.' },
+      { name: 'Schrott-Laptop', kind: 'scrap', cat: 'Elektronik', value: 550, desc: 'Display gebrochen, aber Festplatte noch heiß.' },
+      { name: 'Servomotor (Top)', kind: 'scrap', cat: 'Elektronik', value: 750, desc: 'Präziser Industriemotor – beim Händler begehrt.' },
+      { name: 'Platinen-Kiste', kind: 'scrap', cat: 'Elektronik', value: 600, desc: 'Voller alter Mikrochips und Goldkontakte.' },
+      { name: 'Alte Mikrowelle', kind: 'scrap', cat: 'Krimskrams', value: 200, desc: 'Drehteller fehlt, Magnetron noch brauchbar.' },
+      { name: 'Werkzeugkasten', kind: 'scrap', cat: 'Krimskrams', value: 400, desc: 'Halbvoll mit zölligem Rostwerkzeug.' },
+      // Kampf-Ausrüstung (Werte unabhängig von Stärke!)
+      { name: 'Rostiges Nagelbrett', kind: 'weapon', cat: 'Ausrüstung', atk: 3, def: 0, durability: 1, value: 80, desc: 'Sehr stark, aber kaum etwas wert.' },
+      { name: 'Rohrzange', kind: 'weapon', cat: 'Ausrüstung', atk: 1, def: 0, durability: 3, value: 320, desc: 'Solide Allround-Waffe mit langer Haltbarkeit.' },
+      { name: 'Goldener Laser-Pointer', kind: 'weapon', cat: 'Ausrüstung', atk: 1, def: 0, durability: 1, value: 950, desc: 'Schwach im Kampf, aber extrem wertvoll!' },
+      { name: 'Schweiß-Klinge', kind: 'weapon', cat: 'Ausrüstung', atk: 2, def: 0, durability: 2, value: 420, desc: 'Glühende Schneide mit stabiler Haltbarkeit.' },
+      { name: 'Mülltonnen-Schild', kind: 'shield', cat: 'Ausrüstung', atk: 0, def: 1, durability: 3, value: 120, desc: 'Blockt zuverlässig 1 Angriffspunkt.' },
+      { name: 'Titan-Armschiene', kind: 'shield', cat: 'Ausrüstung', atk: 0, def: 2, durability: 2, value: 850, desc: 'Hochwertiger Schutz – riskant zu verlieren.' },
+      { name: 'Kevlar-Weste (Alt)', kind: 'shield', cat: 'Ausrüstung', atk: 0, def: 3, durability: 1, value: 500, desc: 'Hält einen schweren Treffer ab.' }
+    ];
+
+    const PAWN_CARDS = [
+      { name: 'DIY-Hoverboard', cls: 'Klasse C', value: 2000, desc: 'Schwebt schief, fährt aber schneller als laufen.' },
+      { name: 'Neon-Zapfsäule', cls: 'Klasse C', value: 2800, desc: 'Beliebtes Deko-Objekt der Partystraße.' },
+      { name: 'Mini-Generator', cls: 'Klasse C', value: 3800, desc: 'Versorgt eine ganze Hütte mit Flackerlicht.' },
+      { name: 'Schrott-Drohne', cls: 'Klasse B', value: 5000, desc: 'Fliegt ruppig, ideal für Aufklärer.' },
+      { name: 'Cyber-Werkbank', cls: 'Klasse B', value: 6500, desc: 'Voll automatisierte Lötanlage.' },
+      { name: 'Laser-Schweißer', cls: 'Klasse B', value: 8000, desc: 'Präzision für schwere Stahlträger.' },
+      { name: 'Gepanzerter Buggy', cls: 'Klasse A', value: 10000, desc: 'Das Statussymbol für Schrottplatz-Könige.' },
+      { name: 'Reaktor-Kern', cls: 'Klasse A', value: 12500, desc: 'Brummt leise und bringt mächtig Tauschwert.' }
+    ];
+
+    const LUXURY_CARDS = [
+      { name: 'Skyline-Penthouse', value: 15000, desc: 'Unantastbares Luxus-Asset hoch über dem Smog.' },
+      { name: 'Klippen-Werkstatt', value: 22000, desc: 'Sicherer Bunker für wertvollste Konstruktionen.' },
+      { name: 'Cyber-Limousine', value: 30000, desc: 'Gepanzertes Prestige-Fahrzeug.' },
+      { name: 'Solarturm-Anteil', value: 40000, desc: 'Reines Energie-Monopol in der Metropole.' },
+      { name: 'Schrott-Imperium', value: 50000, desc: 'Der halbe Weg zum Titel des Schrottbarons!' }
+    ];
+
+    // Voll funktionsfähige Aktionskarten
+    const ACTION_CARDS = [
+      { key: 'scrap_hunt', name: 'Schrott-Schatzsuche', desc: 'Ziehe sofort 2 Schrottkarten in deinen Rucksack.' },
+      { key: 'shortcut',   name: 'Schleichweg',         desc: 'Laufe sofort 2 Zusatzschritte vorwärts.' },
+      { key: 'turbo_roll', name: 'Turbo-Wurf',          desc: 'Würfle sofort noch einmal extra und ziehe vorwärts.' },
+      { key: 'ambush',     name: 'Hinterhalt',          desc: 'Greife sofort einen gewählten Mitspieler an.' },
+      { key: 'protection', name: 'Schutzgeld',          desc: 'Stiehl bis zu 5.000 € (Pfand-Karte) von einem Mitspieler oder nimm 5.000 € Bank-Bonus.' }
+    ];
+
+    const WIN_GOAL = 100000;
+    const BACKPACK_MAX = 8;
+    const ACTION_MAX = 3;
+
+    let selectedPlayerCount = 4;
+    let uidCounter = 1;
+    let state = null;
+    let peekingPid = null;
+    let statsMode = 'vault';
+    let flashState = {};
+    let pendingBranches = null;
+
+    const nid = () => `id_${uidCounter++}`;
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const euro = (v) => v.toLocaleString('de-DE') + ' €';
+
+    const makeScrap = () => ({ id: nid(), ...pick(SCRAP_POOL) });
+    const makePawn = () => ({ id: nid(), ...pick(PAWN_CARDS) });
+    const makeLuxury = () => ({ id: nid(), ...pick(LUXURY_CARDS) });
+    const makeAction = () => ({ id: nid(), ...pick(ACTION_CARDS) });
+
+    function saveGame() {
+      if (!state) return;
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function loadSavedGame() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) { return null; }
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add('opacity-0'), 2400);
+    }
+
+    function getActiveSlots(count) {
+      if (count === 2) return [0, 2];
+      if (count === 3) return [0, 1, 2];
+      return [0, 1, 2, 3];
+    }
+
+    function renderNameInputs() {
+      const wrap = document.getElementById('name-inputs');
+      const slots = getActiveSlots(selectedPlayerCount);
+      wrap.innerHTML = slots.map((slotId, i) => {
+        const meta = PLAYER_META[slotId];
+        return `
+          <div class="flex items-center gap-1.5 bg-slate-900/85 border border-slate-700 rounded-xl px-2.5 py-1.5">
+            <span class="w-3 h-3 rounded-full shrink-0" style="background:${meta.color}"></span>
+            <input type="text" id="pname-${slotId}" maxlength="14" placeholder="${meta.defaultName}"
+              class="w-full bg-transparent text-xs text-white placeholder-slate-400 outline-none font-semibold" />
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectPlayerCount(n) {
+      selectedPlayerCount = n;
+      document.querySelectorAll('.pc-btn').forEach((b) => {
+        const active = parseInt(b.dataset.pc, 10) === n;
+        b.className = active
+          ? 'pc-btn py-2 rounded-xl border border-cyan-400 bg-cyan-500/25 text-cyan-200 font-display font-bold text-lg transition active:scale-95'
+          : 'pc-btn py-2 rounded-xl border border-slate-600 bg-slate-800/85 font-display font-bold text-lg transition active:scale-95';
+      });
+      const hints = {
+        2: 'Uhrzeigersinn: Unten → Oben (gegenüber)',
+        3: 'Uhrzeigersinn: Unten → Links → Oben',
+        4: 'Uhrzeigersinn: Unten → Links → Oben → Rechts'
+      };
+      document.getElementById('pc-hint').textContent = hints[n];
+      renderNameInputs();
+    }
+
+    function showStartScreen() {
+      const saved = loadSavedGame();
+      document.getElementById('btn-resume').classList.toggle('hidden', !saved);
+      document.getElementById('start-overlay').classList.remove('hidden');
+      closeModal();
+    }
+
+    function resumeSavedGame() {
+      const saved = loadSavedGame();
+      if (!saved) return;
+      state = saved;
+      document.getElementById('start-overlay').classList.add('hidden');
+      renderAll();
+      toast('Spielstand wiederhergestellt!');
+    }
+
+    function startNewGame() {
+      uidCounter = 1;
+      peekingPid = null;
+      flashState = {};
+      pendingBranches = null;
+      const slots = getActiveSlots(selectedPlayerCount);
+
+      state = {
+        round: 1,
+        turnIdx: 0,
+        phase: 1,
+        winner: null,
+        players: slots.map((slotId) => {
+          const meta = PLAYER_META[slotId];
+          const inp = document.getElementById(`pname-${slotId}`);
+          const customName = inp && inp.value.trim() ? inp.value.trim() : meta.defaultName;
+          return {
+            ...meta,
+            name: customName,
+            pos: 'party_4', // Start auf letztem roten Feld vor Startlinie
+            restedLast: false,
+            backpack: [],
+            actions: [makeAction()],
+            pawnAssets: [],
+            vaultAssets: []
+          };
+        }),
+        history: [{ round: 0, totals: slots.map(() => 0), vaults: slots.map(() => 0) }]
+      };
+
+      saveGame();
+      document.getElementById('start-overlay').classList.add('hidden');
+      renderAll();
+      toast('Start auf der Partystraße! Erster Zug führt in den Schrottplatz.');
+    }
+
+    const curPlayer = () => state.players[state.turnIdx];
+    const scrapSum = (p) => p.backpack.reduce((s, c) => s + (c.value || 0), 0);
+    const pawnSum = (p) => p.pawnAssets.reduce((s, c) => s + c.value, 0);
+    const vaultSum = (p) => p.vaultAssets.reduce((s, c) => s + c.value, 0);
+    const totalWorth = (p) => scrapSum(p) + pawnSum(p) + vaultSum(p);
+    const hasWeapon = (p) => p.backpack.some((c) => c.kind === 'weapon');
+
+    // ---- RENDER SPIELFELD (PROZENT-KOORDINATEN AUF 13206.png) ----
+    function renderBoard() {
+      const tokensLayer = document.getElementById('tokens-layer');
+      const branchLayer = document.getElementById('branch-layer');
+      tokensLayer.innerHTML = '';
+      branchLayer.innerHTML = '';
+
+      // Anklickbare Abzweigungs-Highlights
+      if (pendingBranches) {
+        pendingBranches.options.forEach((nextId) => {
+          const node = BOARD_MAP[nextId];
+          const dot = document.createElement('button');
+          dot.type = 'button';
+          dot.className = 'branch-hotspot';
+          dot.style.left = `${node.x}%`;
+          dot.style.top = `${node.y}%`;
+          dot.title = ZONE_LABELS[node.type];
+          dot.onclick = () => chooseBranch(nextId, pendingBranches.remaining);
+          branchLayer.appendChild(dot);
+        });
+      }
+
+      // Spielfiguren (Pucks)
+      state.players.forEach((p, idx) => {
+        const node = BOARD_MAP[p.pos];
+        const sameField = state.players.filter((o) => o.pos === p.pos);
+        const myIndex = sameField.findIndex((o) => o.id === p.id);
+        const spread = sameField.length > 1 ? 1.8 : 0;
+        const angle = (myIndex / Math.max(1, sameField.length)) * Math.PI * 2;
+        const ox = Math.cos(angle) * spread;
+        const oy = Math.sin(angle) * spread;
+        const isTurn = p.id === curPlayer().id;
+
+        const el = document.createElement('div');
+        el.className = `board-token ${isTurn ? 'is-turn' : ''}`;
+        el.style.left = `${node.x + ox}%`;
+        el.style.top = `${node.y + oy}%`;
+        el.style.background = p.color;
+        el.textContent = p.id + 1;
+        tokensLayer.appendChild(el);
+      });
+    }
+
+    // ---- RENDER 4 SPIELER-ZONEN + MITROTIERENDES AKTIONS-MENÜ ----
+    function renderPlayerEdges() {
+      const wrap = document.getElementById('player-edges');
+      wrap.innerHTML = '';
+      document.getElementById('round-badge').textContent = `RUNDE ${state.round}`;
+
+      state.players.forEach((p) => {
+        const isActive = p.id === curPlayer().id && state.winner === null;
+        const isPeek = peekingPid === p.id;
+        const flashCls = flashState[p.id] === 'win' ? 'flash-win' : flashState[p.id] === 'lose' ? 'flash-lose' : '';
+
+        const el = document.createElement('section');
+        el.className = `player-edge ${p.edgeClass} ${isActive ? 'active-edge' : ''} ${flashCls}`;
+        el.style.setProperty('--p-color', p.color);
+
+        const scrapBacks = Array.from({ length: p.backpack.length }).map(() => `<span class="card-back"></span>`).join('');
+        const actBacks = Array.from({ length: p.actions.length }).map(() => `<span class="card-back action-back"></span>`).join('');
+
+        let peekHtml = '';
+        if (isPeek) {
+          peekHtml = `
+            <div class="peek-drawer">
+              <div class="text-[10px] font-bold uppercase tracking-wider mb-1" style="color:${p.color}">${p.name} • Geheime Hand</div>
+              <div class="text-[9px] text-slate-400 mb-0.5">Rucksack (${p.backpack.length}/${BACKPACK_MAX}) • Wert: ${euro(scrapSum(p))}</div>
+              <div class="flex flex-wrap gap-1 mb-1.5">
+                ${p.backpack.length === 0 ? '<span class="text-[9px] text-slate-500 italic">Leer</span>' : p.backpack.map((c) => `
+                  <span class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-600 text-[9px]">
+                    ${c.name} <strong class="text-amber-300">${euro(c.value)}</strong>
+                    ${c.atk ? `<span class="text-red-400">⚔${c.atk}</span>` : ''}
+                    ${c.def ? `<span class="text-sky-400">🛡${c.def}</span>` : ''}
+                    ${c.durability ? `<span class="text-slate-400">(${c.durability})</span>` : ''}
+                  </span>`).join('')}
+              </div>
+              <div class="text-[9px] text-slate-400 mb-0.5">Aktionshand (${p.actions.length}/${ACTION_MAX})</div>
+              <div class="flex flex-wrap gap-1">
+                ${p.actions.length === 0 ? '<span class="text-[9px] text-slate-500 italic">Keine</span>' : p.actions.map((c) => `
+                  <span class="px-1.5 py-0.5 rounded bg-purple-950/75 border border-purple-400/60 text-[9px] text-purple-200">⚡ ${c.name}</span>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        let actionBarHtml = '';
+        if (isActive) {
+          if (state.phase === 1) {
+            actionBarHtml = `
+              <div class="edge-action-bar">
+                <button type="button" onclick="rollMoveWithSlot(false)" class="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs active:scale-95">
+                  🎲 Würfeln
+                </button>
+                <button type="button" onclick="doRest()" ${p.restedLast ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border font-bold text-xs ${p.restedLast ? 'bg-slate-800/40 border-slate-700 text-slate-500' : 'bg-slate-800 hover:bg-slate-700 border-slate-500 text-white active:scale-95'}">
+                  ⏸ Rasten ${p.restedLast ? '(Sperre)' : ''}
+                </button>
+                <button type="button" onclick="openActionModal()" ${p.actions.length === 0 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg font-bold text-xs ${p.actions.length === 0 ? 'bg-slate-800/40 text-slate-500' : 'bg-purple-600 hover:bg-purple-500 text-white'}">
+                  ⚡ Aktion (${p.actions.length})
+                </button>
+              </div>
+            `;
+          } else {
+            const node = BOARD_MAP[p.pos];
+            const enemies = getEnemiesInRange(p);
+            const canAttack = enemies.length > 0 && hasWeapon(p);
+            let fieldLabel = `Weiter (${ZONE_LABELS[node.type]})`;
+            if (node.type === 'scrap') fieldLabel = p.backpack.length >= BACKPACK_MAX ? 'Rucksack voll' : '🗑 Schrott ziehen';
+            if (node.type === 'party') fieldLabel = p.actions.length >= ACTION_MAX ? 'Hand voll' : '⚡ Aktionskarte ziehen';
+            if (node.type === 'pawn') fieldLabel = '💎 Pfandleihhaus';
+            if (node.type === 'luxury') fieldLabel = '👑 Edelhändler';
+
+            actionBarHtml = `
+              <div class="edge-action-bar">
+                <button type="button" onclick="doFieldAction()" class="px-2.5 py-1.5 rounded-lg ${node.type === 'party' ? 'bg-pink-600 hover:bg-pink-500' : 'bg-emerald-600 hover:bg-emerald-500'} text-white font-bold text-[11px] active:scale-95">
+                  ${fieldLabel}
+                </button>
+                <button type="button" onclick="openActionModal()" ${p.actions.length === 0 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg font-bold text-[11px] ${p.actions.length === 0 ? 'bg-slate-800/40 text-slate-500' : 'bg-purple-600 hover:bg-purple-500 text-white'}">
+                  ⚡ Aktion (${p.actions.length})
+                </button>
+                <button type="button" onclick="openCombatTargetModal(false)" ${canAttack ? '' : 'disabled'} class="px-2.5 py-1.5 rounded-lg font-bold text-[11px] ${canAttack ? 'bg-red-600 hover:bg-red-500 text-white' : 'bg-slate-800/40 text-slate-500'}">
+                  ⚔ Angriff ${hasWeapon(p) ? `(${enemies.length})` : '(Waffe!)'}
+                </button>
+                <button type="button" onclick="endTurn()" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold text-[11px]">
+                  Zug beenden
+                </button>
+              </div>
+            `;
+          }
+        }
+
+        el.innerHTML = `
+          ${peekHtml}
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold text-slate-950 shrink-0" style="background:${p.color}">
+                ${p.id + 1}
+              </div>
+              <div class="min-w-0">
+                <div class="font-display font-bold text-xs text-white truncate">${p.name} ${isActive ? '• AM ZUG' : ''}</div>
+                <div class="flex items-center gap-2 text-[9px]">
+                  <span class="text-emerald-400 font-semibold">Pfand: ${euro(pawnSum(p))}</span>
+                  <span class="text-amber-300 font-bold">Tresor: ${euro(vaultSum(p))}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="hidden sm:flex items-center gap-2.5 px-1">
+              <div class="flex items-center" title="Rucksack">${scrapBacks || '<span class="text-[9px] text-slate-500">0</span>'}</div>
+              <div class="flex items-center" title="Aktionen">${actBacks || '<span class="text-[9px] text-slate-500">0</span>'}</div>
+            </div>
+
+            <button type="button" data-peek="${p.id}" class="px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-600 text-[10px] font-bold text-slate-100 touch-none active:scale-95">
+              👁 Spicken
+            </button>
+          </div>
+          <div class="mt-1 h-1.5 w-full bg-slate-900 rounded-full overflow-hidden">
+            <div class="h-full bg-amber-400 transition-all duration-300" style="width:${Math.min(100, (vaultSum(p) / WIN_GOAL) * 100)}%"></div>
+          </div>
+          ${actionBarHtml}
+        `;
+        wrap.appendChild(el);
+      });
+
+      document.querySelectorAll('[data-peek]').forEach((btn) => {
+        const pid = parseInt(btn.dataset.peek, 10);
+        const down = (e) => { e.preventDefault(); peekingPid = pid; renderPlayerEdges(); };
+        const up = (e) => { if (peekingPid === pid) { e.preventDefault(); peekingPid = null; renderPlayerEdges(); } };
+        btn.addEventListener('pointerdown', down);
+        btn.addEventListener('pointerup', up);
+        btn.addEventListener('pointerleave', up);
+        btn.addEventListener('pointercancel', up);
+        btn.addEventListener('touchstart', down, { passive: false });
+        btn.addEventListener('touchend', up);
+      });
+    }
+
+    function renderAll() {
+      renderBoard();
+      renderPlayerEdges();
+    }
+
+    // ---- SLOT-MACHINE-WÜRFELWALZE ----
+    function buildReelHtml(stripId, sides, finalVal, extraCls = '') {
+      const cells = [];
+      const loops = extraCls ? 9 : 5;
+      for (let i = 0; i < loops * sides; i++) cells.push((i % sides) + 1);
+      cells.push(finalVal);
+      return `<div class="slot-window ${extraCls}"><div id="${stripId}" class="slot-strip">${cells.map((v) => `<div class="slot-cell">${v}</div>`).join('')}</div></div>`;
+    }
+
+    function spinReel(stripId, finalIndex, durationMs = 1100) {
+      const strip = document.getElementById(stripId);
+      if (!strip) return;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          strip.style.transition = `transform ${durationMs}ms cubic-bezier(0.10, 0.88, 0.16, 1)`;
+          strip.style.transform = `translateY(-${finalIndex * 86}px)`;
+        });
+      });
+    }
+
+    function rollMoveWithSlot(isExtraRoll) {
+      const p = curPlayer();
+      const finalVal = Math.floor(Math.random() * 6) + 1;
+      const finalIdx = 5 * 6;
+
+      openModal(`
+        <div class="text-center py-3">
+          <div class="text-xs font-bold uppercase tracking-widest mb-3" style="color:${p.color}">${p.name} • ${isExtraRoll ? 'Turbo-Wurf (W6)' : 'Bewegungswurf (W6)'}</div>
+          ${buildReelHtml('move-reel', 6, finalVal)}
+        </div>
+      `, p.rotateDeg);
+
+      spinReel('move-reel', finalIdx, 1100);
+      setTimeout(() => {
+        closeModal();
+        p.restedLast = false;
+        saveGame();
+        stepPlayerForward(p, finalVal);
+      }, 1550);
+    }
+
+    function stepPlayerForward(p, stepsLeft) {
+      if (stepsLeft <= 0) {
+        pendingBranches = null;
+        state.phase = 2;
+        saveGame();
+        renderAll();
+        return;
+      }
+      const node = BOARD_MAP[p.pos];
+      if (node.next.length === 1) {
+        p.pos = node.next[0];
+        renderBoard();
+        setTimeout(() => stepPlayerForward(p, stepsLeft - 1), 240);
+      } else {
+        pendingBranches = { options: node.next, remaining: stepsLeft - 1 };
+        renderBoard();
+        openModal(`
+          <h3 class="font-display font-bold text-lg text-cyan-300 mb-1">Abzweigung wählen (${stepsLeft} Schritt${stepsLeft > 1 ? 'e' : ''} übrig)</h3>
+          <p class="text-xs text-slate-300 mb-3">Tippe auf das Feld oder wähle unten:</p>
+          <div class="space-y-2">
+            ${node.next.map((nextId, idx) => `
+              <button type="button" onclick="chooseBranch('${nextId}', ${stepsLeft - 1})" class="w-full p-3 rounded-xl bg-slate-900 border border-slate-600 hover:border-cyan-400 text-sm font-bold text-left flex justify-between items-center">
+                <span>${node.branchLabel ? node.branchLabel[idx] : ZONE_LABELS[BOARD_MAP[nextId].type]}</span>
+                <span class="text-cyan-400">→</span>
+              </button>
+            `).join('')}
+          </div>
+        `, p.rotateDeg);
+      }
+    }
+
+    function chooseBranch(nextId, remainingSteps) {
+      pendingBranches = null;
+      closeModal();
+      const p = curPlayer();
+      p.pos = nextId;
+      renderBoard();
+      setTimeout(() => stepPlayerForward(p, remainingSteps), 220);
+    }
+
+    function doRest() {
+      const p = curPlayer();
+      if (p.restedLast || state.phase !== 1) return;
+      p.restedLast = true;
+      state.phase = 2;
+      saveGame();
+      toast(`${p.name} rastet (Anti-Camping-Sperre im nächsten Zug).`);
+      renderAll();
+    }
+
+    // ---- KARTEN-ZUG-ANIMATION (MITTE -> SPIELER) ----
+    function animateCardDraw(player, cardKind, onDone) {
+      const card = document.createElement('div');
+      card.className = `flying-card ${cardKind === 'action' ? 'action-card' : 'scrap-card'}`;
+      card.innerHTML = cardKind === 'action'
+        ? '<div>⚡</div><div class="text-[8px] tracking-widest mt-1">AKTION</div>'
+        : '<div>⚙</div><div class="text-[8px] tracking-widest mt-1">SCHROTT</div>';
+      document.body.appendChild(card);
+
+      let tx = '0vw', ty = '38vh', rot = '0deg';
+      if (player.edgeClass === 'edge-left')  { tx = '-40vw'; ty = '0vh';   rot = '90deg'; }
+      if (player.edgeClass === 'edge-top')   { tx = '0vw';   ty = '-38vh'; rot = '180deg'; }
+      if (player.edgeClass === 'edge-right') { tx = '40vw';  ty = '0vh';   rot = '-90deg'; }
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          card.style.transform = `translate(calc(-50% + ${tx}), calc(-50% + ${ty})) scale(0.55) rotate(${rot})`;
+          card.style.opacity = '0.2';
+        });
+      });
+
+      setTimeout(() => {
+        card.remove();
+        if (onDone) onDone();
+      }, 820);
+    }
+
+    // ---- FELD-AKTIONEN & DYNAMISCHE HÄNDLER ----
+    function doFieldAction() {
+      const p = curPlayer();
+      const type = BOARD_MAP[p.pos].type;
+      if (type === 'scrap') {
+        if (p.backpack.length >= BACKPACK_MAX) {
+          toast(`${p.name}: Rucksack ist voll (${BACKPACK_MAX}/${BACKPACK_MAX}).`);
+          return;
+        }
+        const card = makeScrap();
+        animateCardDraw(p, 'scrap', () => {
+          p.backpack.push(card);
+          toast(`${p.name} zieht eine verdeckte Schrottkarte (${p.backpack.length}/${BACKPACK_MAX}).`);
+          saveGame();
+          renderAll();
+        });
+      } else if (type === 'party') {
+        if (p.actions.length >= ACTION_MAX) {
+          toast(`${p.name}: Aktionshand ist voll (${ACTION_MAX}/${ACTION_MAX}).`);
+          return;
+        }
+        const card = makeAction();
+        animateCardDraw(p, 'action', () => {
+          p.actions.push(card);
+          toast(`${p.name} zieht eine verdeckte Aktionskarte (${p.actions.length}/${ACTION_MAX}).`);
+          saveGame();
+          renderAll();
+        });
+      } else if (type === 'pawn') {
+        openDynamicDealer('pawn');
+      } else if (type === 'luxury') {
+        openDynamicDealer('luxury');
+      } else {
+        endTurn();
+      }
+    }
+
+    function openDynamicDealer(mode) {
+      const p = curPlayer();
+      const offer = mode === 'pawn' ? [makePawn(), makePawn(), makePawn()] : [makeLuxury(), makeLuxury(), makeLuxury()];
+      window._currentOffer = offer;
+      const budget = scrapSum(p) + pawnSum(p);
+      const title = mode === 'pawn' ? '💎 Pfandleihhaus (3 neue Angebote)' : '👑 Edelhändler (3 neue Angebote)';
+      const accent = mode === 'pawn' ? 'text-emerald-400 border-emerald-500/50' : 'text-amber-300 border-amber-400/50';
+
+      openModal(`
+        <h3 class="font-display font-bold text-lg ${accent} mb-1">${title}</h3>
+        <p class="text-xs text-slate-300 mb-3">Dein Kapital (Schrott + Pfand): <strong class="text-white">${euro(budget)}</strong></p>
+        <div class="space-y-2 mb-4">
+          ${offer.map((c, idx) => {
+            const ok = budget >= c.value;
+            return `
+              <div class="flex items-center justify-between p-3 rounded-xl bg-slate-900 border ${ok ? accent : 'border-slate-700 opacity-55'}">
+                <div>
+                  <div class="font-bold text-sm text-white">${c.name}</div>
+                  <div class="text-[11px] text-slate-400">${c.desc || ''}</div>
+                  <div class="text-xs font-bold text-amber-300 mt-0.5">${euro(c.value)}</div>
+                </div>
+                <button type="button" onclick="buyDealerCard('${mode}', ${idx})" ${ok ? '' : 'disabled'} class="px-3 py-1.5 rounded-lg text-xs font-bold ${ok ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-400'}">
+                  Kaufen
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <button type="button" onclick="closeModal();" class="w-full py-2 rounded-lg bg-slate-700 text-xs font-bold">Schließen</button>
+      `, p.rotateDeg);
+    }
+
+    function buyDealerCard(mode, idx) {
+      const p = curPlayer();
+      const target = window._currentOffer[idx];
+      let paid = 0;
+      if (mode === 'pawn') {
+        while (paid < target.value && p.backpack.length) paid += p.backpack.pop().value;
+        while (paid < target.value && p.pawnAssets.length) paid += p.pawnAssets.pop().value;
+        p.pawnAssets.push(target);
+      } else {
+        while (paid < target.value && p.pawnAssets.length) paid += p.pawnAssets.pop().value;
+        while (paid < target.value && p.backpack.length) paid += p.backpack.pop().value;
+        p.vaultAssets.push(target);
+      }
+      closeModal();
+      toast(`${p.name} erwirbt „${target.name}“!`);
+      saveGame();
+      renderAll();
+    }
+
+    // ---- VOLL FUNKTIONSFÄHIGE AKTIONSKARTEN ----
+    function openActionModal() {
+      const p = curPlayer();
+      openModal(`
+        <h3 class="font-display font-bold text-lg text-purple-400 mb-2">⚡ Aktionskarte spielen</h3>
+        <div class="space-y-2 mb-3">
+          ${p.actions.map((c, i) => `
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-purple-500/40">
+              <div class="pr-2">
+                <div class="font-bold text-xs text-white">${c.name}</div>
+                <div class="text-[11px] text-slate-300">${c.desc}</div>
+              </div>
+              <button type="button" onclick="playAction(${i})" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-bold shrink-0">Spielen</button>
+            </div>
+          `).join('')}
+        </div>
+        <button type="button" onclick="closeModal()" class="w-full py-2 rounded-lg bg-slate-700 text-xs font-semibold">Abbrechen</button>
+      `, p.rotateDeg);
+    }
+
+    function playAction(i) {
+      const p = curPlayer();
+      const [card] = p.actions.splice(i, 1);
+      closeModal();
+      saveGame();
+
+      if (card.key === 'scrap_hunt') {
+        animateCardDraw(p, 'scrap', () => {
+          p.backpack.push(makeScrap());
+          animateCardDraw(p, 'scrap', () => {
+            p.backpack.push(makeScrap());
+            toast(`${p.name} nutzt Schrott-Schatzsuche (+2 Schrottkarten)!`);
+            saveGame();
+            renderAll();
+          });
+        });
+      } else if (card.key === 'shortcut') {
+        toast(`${p.name} nutzt Schleichweg (+2 Zusatzschritte)!`);
+        stepPlayerForward(p, 2);
+      } else if (card.key === 'turbo_roll') {
+        toast(`${p.name} nutzt Turbo-Wurf (Extra-Würfel)!`);
+        rollMoveWithSlot(true);
+      } else if (card.key === 'ambush') {
+        if (!hasWeapon(p)) {
+          toast('Hinterhalt: Du brauchst mindestens 1 Waffe zum Angreifen!');
+          p.actions.push(card);
+          saveGame();
+          renderAll();
+          return;
+        }
+        openCombatTargetModal(true);
+      } else if (card.key === 'protection') {
+        openProtectionModal();
+      }
+    }
+
+    function openProtectionModal() {
+      const p = curPlayer();
+      const others = state.players.filter((o) => o.id !== p.id);
+      openModal(`
+        <h3 class="font-display font-bold text-lg text-amber-300 mb-2">💰 Schutzgeld (5.000 €)</h3>
+        <p class="text-xs text-slate-300 mb-3">Stiehl 1 Pfand-Karte (bis 5.000 €) von einem Mitspieler oder nimm den Bank-Bonus:</p>
+        <div class="space-y-2 mb-3">
+          ${others.map((o) => `
+            <button type="button" onclick="applyProtection(${o.id})" class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-400 text-xs font-bold flex justify-between items-center">
+              <span style="color:${o.color}">${o.name}</span>
+              <span class="text-emerald-400">Pfand: ${euro(pawnSum(o))}</span>
+            </button>
+          `).join('')}
+          <button type="button" onclick="applyProtection(-1)" class="w-full p-2.5 rounded-xl bg-amber-500/20 border border-amber-400 text-amber-200 text-xs font-bold">
+            🏦 Direkt 5.000 € Bank-Bonus nehmen
+          </button>
+        </div>
+      `, p.rotateDeg);
+    }
+
+    function applyProtection(targetId) {
+      const p = curPlayer();
+      closeModal();
+      if (targetId === -1) {
+        p.pawnAssets.push({ id: nid(), name: 'Schutzgeld-Koffer', cls: 'Bonus', value: 5000, desc: 'Direkter Bank-Bonus.' });
+        toast(`${p.name} kassiert 5.000 € Schutzgeld von der Bank!`);
+      } else {
+        const victim = state.players.find((x) => x.id === targetId);
+        if (victim && victim.pawnAssets.length > 0) {
+          const stolen = victim.pawnAssets.pop();
+          p.pawnAssets.push(stolen);
+          toast(`${p.name} stiehlt „${stolen.name}“ von ${victim.name}!`);
+        } else {
+          p.pawnAssets.push({ id: nid(), name: 'Schutzgeld-Koffer', cls: 'Bonus', value: 5000, desc: 'Ersatz-Bonus (Opfer hatte kein Pfand).' });
+          toast(`${victim.name} hatte kein Pfand – ${p.name} bekommt 5.000 € Bank-Bonus!`);
+        }
+      }
+      saveGame();
+      renderAll();
+    }
+
+    // ---- KAMPFSYSTEM: WAFFENPFLICHT, LIVE-WERTE, MANUELLES LÄNGERES WÜRFELN ----
+    function getGraphDistance(a, b) {
+      const visited = new Set([a]);
+      const q = [{ id: a, d: 0 }];
+      while (q.length) {
+        const cur = q.shift();
+        if (cur.id === b) return cur.d;
+        if (cur.d >= 2) continue;
+        const n = BOARD_MAP[cur.id];
+        if (n) n.next.forEach((nx) => { if (!visited.has(nx)) { visited.add(nx); q.push({ id: nx, d: cur.d + 1 }); } });
+        Object.keys(BOARD_MAP).forEach((k) => {
+          if (BOARD_MAP[k].next.includes(cur.id) && !visited.has(k)) { visited.add(k); q.push({ id: k, d: cur.d + 1 }); }
+        });
+      }
+      return 99;
+    }
+
+    function getEnemiesInRange(p) {
+      return state.players.filter((o) => o.id !== p.id && getGraphDistance(p.pos, o.pos) <= 2);
+    }
+
+    function openCombatTargetModal(anyRange) {
+      const p = curPlayer();
+      if (!hasWeapon(p)) { toast('Du brauchst mindestens 1 Waffe zum Angreifen!'); return; }
+      const enemies = anyRange ? state.players.filter((o) => o.id !== p.id) : getEnemiesInRange(p);
+      openModal(`
+        <h3 class="font-display font-bold text-lg text-red-400 mb-2">⚔ Gegner wählen ${anyRange ? '(Hinterhalt – alle!)' : '(±2 Felder)'}</h3>
+        <div class="space-y-2 mb-3">
+          ${enemies.map((e) => `
+            <button type="button" onclick="openEquipSelect(${e.id}, 'atk')" class="w-full p-3 rounded-xl bg-slate-900 border border-red-500/40 flex justify-between items-center font-bold text-sm">
+              <span style="color:${e.color}">${e.name}</span>
+              <span class="text-xs text-slate-400">Distanz: ${getGraphDistance(p.pos, e.pos)}</span>
+            </button>
+          `).join('')}
+        </div>
+        <button type="button" onclick="closeModal()" class="w-full py-2 rounded-lg bg-slate-700 text-xs font-semibold">Abbrechen</button>
+      `, p.rotateDeg);
+    }
+
+    function openEquipSelect(defId, step) {
+      const atk = curPlayer();
+      const def = state.players.find((x) => x.id === defId);
+      const actor = step === 'atk' ? atk : def;
+      const gear = actor.backpack.filter((c) => c.kind === 'weapon' || c.kind === 'shield');
+
+      if (step === 'atk') window._combat = { atkId: atk.id, defId: def.id, atkIds: [], defIds: [] };
+
+      openModal(`
+        <h3 class="font-display font-bold text-base mb-1" style="color:${actor.color}">
+          ${actor.name} (${step === 'atk' ? 'Angreifer' : 'Verteidiger'}): Ausrüstung wählen
+        </h3>
+        <p class="text-[11px] text-slate-300 mb-2">
+          ${step === 'atk' ? 'Wähle mindestens 1 Waffe (und optional Schutz).' : 'Wähle optional Waffe/Schild zur Abwehr – oder nichts.'}
+        </p>
+        <div class="space-y-1.5 mb-3">
+          ${gear.length === 0 ? '<div class="text-xs text-slate-500 italic">Keine Kampf-Ausrüstung vorhanden.</div>' : gear.map((c) => `
+            <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer text-xs">
+              <span>
+                <input type="checkbox" value="${c.id}" data-atk="${c.atk || 0}" data-def="${c.def || 0}" onchange="updateLiveCombatScore()" class="gear-chk mr-2 accent-cyan-400" ${step === 'atk' && c.kind === 'weapon' ? 'checked' : ''} />
+                <strong>${c.name}</strong> (${c.atk ? `⚔+${c.atk}` : `🛡+${c.def}`}, Haltb.: ${c.durability})
+              </span>
+              <span class="text-amber-300 font-bold">${euro(c.value)}</span>
+            </label>
+          `).join('')}
+        </div>
+        <div id="live-combat-score" class="mb-3 p-2.5 rounded-xl bg-slate-950 border border-cyan-500/40 text-center text-xs font-bold text-cyan-200"></div>
+        <button type="button" onclick="confirmEquip('${step}')" class="w-full py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-bold text-sm">
+          ${step === 'atk' ? 'Auswahl bestätigen → Weiter zum Verteidiger' : 'Zum zentralen Duell →'}
+        </button>
+      `, actor.rotateDeg);
+
+      updateLiveCombatScore();
+    }
+
+    function updateLiveCombatScore() {
+      const box = document.getElementById('live-combat-score');
+      if (!box) return;
+      let atkSum = 0, defSum = 0;
+      document.querySelectorAll('.gear-chk:checked').forEach((el) => {
+        atkSum += parseInt(el.dataset.atk || '0', 10);
+        defSum += parseInt(el.dataset.def || '0', 10);
+      });
+      box.innerHTML = `Angriff: <span class="text-red-400">+${atkSum}</span> &nbsp;|&nbsp; Schutz: <span class="text-sky-400">+${defSum}</span> &nbsp;|&nbsp; Kombiniert: <span class="text-white">${atkSum + defSum}</span>`;
+    }
+
+    function confirmEquip(step) {
+      const checked = Array.from(document.querySelectorAll('.gear-chk:checked')).map((el) => el.value);
+      const atk = state.players.find((x) => x.id === window._combat.atkId);
+      if (step === 'atk') {
+        const pickedWeapons = atk.backpack.filter((c) => checked.includes(c.id) && c.kind === 'weapon');
+        if (pickedWeapons.length === 0) { toast('Als Angreifer musst du mindestens 1 Waffe einsetzen!'); return; }
+        window._combat.atkIds = checked;
+        openEquipSelect(window._combat.defId, 'def');
+      } else {
+        window._combat.defIds = checked;
+        openCombatDuelStage();
+      }
+    }
+
+    function openCombatDuelStage() {
+      const { atkId, defId, atkIds, defIds } = window._combat;
+      const atk = state.players.find((x) => x.id === atkId);
+      const def = state.players.find((x) => x.id === defId);
+
+      const atkItems = atk.backpack.filter((c) => atkIds.includes(c.id));
+      const defItems = def.backpack.filter((c) => defIds.includes(c.id));
+
+      const atkNet = atkItems.reduce((s, c) => s + (c.atk || 0), 0) - defItems.reduce((s, c) => s + (c.def || 0), 0);
+      const defNet = defItems.reduce((s, c) => s + (c.atk || 0), 0) - atkItems.reduce((s, c) => s + (c.def || 0), 0);
+
+      const atkDie = atkNet >= defNet ? 6 : 4;
+      const defDie = defNet >= atkNet ? 6 : 4;
+      const atkCls = atkDie > defDie ? 'adv-green' : atkDie < defDie ? 'dis-red' : 'adv-green';
+      const defCls = defDie > atkDie ? 'adv-green' : defDie < atkDie ? 'dis-red' : 'adv-green';
+
+      window._duel = { atkDie, defDie, atkNet, defNet, atkCls, defCls };
+      const rA = Math.floor(Math.random() * atkDie) + 1;
+      const rD = Math.floor(Math.random() * defDie) + 1;
+      window._duel.rA = rA;
+      window._duel.rD = rD;
+
+      openModal(`
+        <h3 class="font-display font-bold text-lg text-red-400 text-center mb-1">⚔ Duell bereit: W${atkDie} vs. W${defDie}</h3>
+        <p class="text-[11px] text-slate-300 text-center mb-3">Gesamtpunkte: <strong style="color:${atk.color}">${atk.name} (${atkNet})</strong> vs. <strong style="color:${def.color}">${def.name} (${defNet})</strong></p>
+        <div class="grid grid-cols-2 gap-4 text-center mb-4">
+          <div>
+            <div class="text-xs font-bold mb-1.5" style="color:${atk.color}">${atk.name} (W${atkDie})</div>
+            ${buildReelHtml('reel-a', atkDie, rA, atkCls)}
+          </div>
+          <div>
+            <div class="text-xs font-bold mb-1.5" style="color:${def.color}">${def.name} (W${defDie})</div>
+            ${buildReelHtml('reel-d', defDie, rD, defCls)}
+          </div>
+        </div>
+        <button type="button" id="btn-spin-duel" onclick="spinDuelManual()" class="w-full py-3 rounded-xl bg-gradient-to-r from-red-500 to-amber-500 hover:from-red-400 hover:to-amber-400 text-slate-950 font-display font-extrabold text-base tracking-wider active:scale-95 transition">
+          🎲 KAMPF WÜRFELN!
+        </button>
+      `, 0);
+    }
+
+    function spinDuelManual() {
+      const btn = document.getElementById('btn-spin-duel');
+      if (btn) { btn.disabled = true; btn.textContent = 'Walzen drehen...'; btn.classList.add('opacity-60'); }
+
+      const { atkId, defId, atkIds, defIds } = window._combat;
+      const { atkDie, defDie, rA, rD } = window._duel;
+      const atk = state.players.find((x) => x.id === atkId);
+      const def = state.players.find((x) => x.id === defId);
+
+      // Bewusst längere Spannungs-Animation im Kampf (~2.8s)
+      spinReel('reel-a', 9 * atkDie, 2700);
+      spinReel('reel-d', 9 * defDie, 2900);
+
+      setTimeout(() => {
+        if (rA === rD) {
+          toast(`Gleichstand (${rA} vs. ${rD})! Es wird neu gewürfelt.`);
+          setTimeout(() => openCombatDuelStage(), 800);
+          return;
+        }
+        const winner = rA > rD ? atk : def;
+        const loser = rA > rD ? def : atk;
+
+        flashState[winner.id] = 'win';
+        flashState[loser.id] = 'lose';
+        renderPlayerEdges();
+        setTimeout(() => { flashState = {}; renderPlayerEdges(); }, 2600);
+
+        [atk, def].forEach((pl) => {
+          const used = pl.id === atk.id ? atkIds : defIds;
+          pl.backpack = pl.backpack.filter((c) => {
+            if (used.includes(c.id) && c.durability) { c.durability -= 1; return c.durability > 0; }
+            return true;
+          });
+        });
+
+        openLootPickModal(winner, loser);
+      }, 3350);
+    }
+
+    // ---- INTERAKTIVE BEUTE-WAHL ----
+    function openLootPickModal(winner, loser) {
+      const pool = [...loser.backpack];
+      if (pool.length === 0) {
+        closeModal();
+        toast(`🏆 ${winner.name} gewinnt – ${loser.name} hat keine Beute!`);
+        saveGame();
+        renderAll();
+        return;
+      }
+      window._loot = { winnerId: winner.id, loserId: loser.id, pool };
+
+      openModal(`
+        <h3 class="font-display font-bold text-lg text-emerald-400 text-center mb-1">🏆 ${winner.name} gewinnt!</h3>
+        <p class="text-xs text-slate-300 text-center mb-4">Tippe auf eine verdeckte Karte von <strong style="color:${loser.color}">${loser.name}</strong>:</p>
+        <div class="grid grid-cols-3 sm:grid-cols-4 gap-3 mb-2">
+          ${pool.map((_, idx) => `
+            <button type="button" id="loot-btn-${idx}" onclick="pickLootCard(${idx})" class="h-24 rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 border-2 border-slate-600 hover:border-emerald-400 font-display font-bold text-xl text-slate-400 transition active:scale-95">
+              ?
+            </button>
+          `).join('')}
+        </div>
+      `, winner.rotateDeg);
+    }
+
+    function pickLootCard(idx) {
+      const { winnerId, loserId, pool } = window._loot;
+      const winner = state.players.find((x) => x.id === winnerId);
+      const loser = state.players.find((x) => x.id === loserId);
+      const card = pool[idx];
+
+      const btn = document.getElementById(`loot-btn-${idx}`);
+      if (btn) {
+        btn.className = 'h-24 rounded-xl bg-emerald-950 border-2 border-emerald-400 text-emerald-200 font-bold text-[10px] p-1.5 flex flex-col items-center justify-center shadow-[0_0_20px_rgba(34,197,94,0.65)]';
+        btn.innerHTML = `<div>${card.name}</div><div class="text-amber-300 mt-1">${euro(card.value)}</div>`;
+      }
+
+      loser.backpack = loser.backpack.filter((c) => c.id !== card.id);
+      winner.backpack.push(card);
+
+      setTimeout(() => {
+        closeModal();
+        toast(`${winner.name} erbeutet „${card.name}“ (${euro(card.value)})!`);
+        saveGame();
+        renderAll();
+      }, 1350);
+    }
+
+    // ---- ZUG BEENDEN & AUTO-SAVE ----
+    function endTurn() {
+      const p = curPlayer();
+      if (vaultSum(p) >= WIN_GOAL) {
+        state.winner = p.id;
+        saveGame();
+        renderAll();
+        openModal(`<div class="text-center py-4"><div class="text-5xl mb-2">👑</div><h2 class="font-display text-2xl font-bold text-amber-300">${p.name} ist Schrottbaron!</h2><p class="text-sm text-slate-300 mt-1 mb-4">Tresorwert: ${euro(vaultSum(p))}</p><button type="button" onclick="showStartScreen()" class="px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold">Neues Spiel</button></div>`);
+        return;
+      }
+      if (p.backpack.length > BACKPACK_MAX) p.backpack.length = BACKPACK_MAX;
+      if (p.actions.length > ACTION_MAX) p.actions.length = ACTION_MAX;
+
+      state.turnIdx = (state.turnIdx + 1) % state.players.length;
+      if (state.turnIdx === 0) {
+        state.round++;
+        state.history.push({
+          round: state.round - 1,
+          totals: state.players.map(totalWorth),
+          vaults: state.players.map(vaultSum)
+        });
+      }
+      state.phase = 1;
+      peekingPid = null;
+      pendingBranches = null;
+      saveGame();
+      renderAll();
+    }
+
+    // ---- LEXIKON & REGELN ----
+    function openLexikonModal() {
+      const renderList = (arr, color) => arr.map((c) => `
+        <details class="rounded-lg bg-slate-900 border border-slate-700/80 px-2.5 py-1.5">
+          <summary class="cursor-pointer font-semibold text-xs ${color}">${c.name}</summary>
+          <div class="text-[11px] text-slate-300 mt-1 pt-1 border-t border-slate-800">
+            ${c.desc || ''}
+            ${c.value ? `<div class="text-amber-300 font-bold mt-0.5">Wert: ${euro(c.value)}</div>` : ''}
+            ${c.atk ? `<span class="text-red-400 mr-2">Angriff: +${c.atk}</span>` : ''}
+            ${c.def ? `<span class="text-sky-400 mr-2">Schutz: +${c.def}</span>` : ''}
+            ${c.durability ? `<span class="text-slate-400">Haltbarkeit: ${c.durability}</span>` : ''}
+          </div>
+        </details>
+      `).join('');
+
+      openModal(`
+        <div class="flex items-center justify-between border-b border-slate-700 pb-2 mb-3">
+          <h2 class="font-display text-xl font-bold text-cyan-300">📘 Lexikon &amp; Regeln</h2>
+          <button type="button" onclick="closeModal()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold">✕</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 mb-3 text-[10px] text-center font-bold">
+          <div class="p-1.5 rounded bg-slate-800 border border-slate-400 text-slate-200">Grau: Schrottplatz</div>
+          <div class="p-1.5 rounded bg-slate-800 border border-white text-white">Weiß: Stadt</div>
+          <div class="p-1.5 rounded bg-slate-800 border border-red-500 text-red-300">Rot: Partystraße</div>
+          <div class="p-1.5 rounded bg-slate-800 border border-emerald-500 text-emerald-300">Grün: Pfandleihhaus</div>
+          <div class="p-1.5 rounded bg-slate-800 border border-amber-400 text-amber-300">Gold: Edelhändler</div>
+        </div>
+        <div class="space-y-2">
+          <details open class="rounded-xl bg-slate-950/60 border border-slate-700 p-2">
+            <summary class="cursor-pointer font-bold text-xs text-slate-200 mb-1.5">Schrottplatz &amp; Ausrüstung</summary>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${renderList(SCRAP_POOL, 'text-slate-200')}</div>
+          </details>
+          <details class="rounded-xl bg-slate-950/60 border border-emerald-700/60 p-2">
+            <summary class="cursor-pointer font-bold text-xs text-emerald-300 mb-1.5">Pfandleihhaus</summary>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${renderList(PAWN_CARDS, 'text-emerald-300')}</div>
+          </details>
+          <details class="rounded-xl bg-slate-950/60 border border-amber-600/60 p-2">
+            <summary class="cursor-pointer font-bold text-xs text-amber-300 mb-1.5">Edelhändler (Tresor-Assets)</summary>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${renderList(LUXURY_CARDS, 'text-amber-300')}</div>
+          </details>
+          <details class="rounded-xl bg-slate-950/60 border border-purple-600/60 p-2">
+            <summary class="cursor-pointer font-bold text-xs text-purple-300 mb-1.5">Aktionskarten</summary>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${renderList(ACTION_CARDS, 'text-purple-200')}</div>
+          </details>
+        </div>
+      `);
+    }
+
+    // ---- STATISTIK-GRAPH (ANTI-CHEAT) ----
+    function openStatsModal() {
+      if (!state) { toast('Starte zuerst ein Spiel!'); return; }
+      const isVault = statsMode === 'vault';
+      const seriesKey = isVault ? 'vaults' : 'totals';
+      const maxVal = Math.max(10000, ...state.history.flatMap((h) => h[seriesKey]));
+      const w = 540, h = 210, pad = 34;
+      const xStep = state.history.length > 1 ? (w - pad * 2) / (state.history.length - 1) : 0;
+
+      const polylines = state.players.map((p, idx) => {
+        const pts = state.history.map((snap, rIdx) => {
+          const x = pad + rIdx * xStep;
+          const y = h - pad - ((snap[seriesKey][idx] || 0) / maxVal) * (h - pad * 2);
+          return `${x},${y}`;
+        }).join(' ');
+        return `<polyline fill="none" stroke="${p.color}" stroke-width="3" points="${pts}" />`;
+      }).join('');
+
+      const ranked = [...state.players].sort((a, b) => (isVault ? vaultSum(b) - vaultSum(a) : totalWorth(b) - totalWorth(a)));
+
+      openModal(`
+        <div class="flex items-center justify-between border-b border-slate-700 pb-2 mb-3">
+          <h2 class="font-display text-xl font-bold text-amber-300">📈 Statistik-Graph</h2>
+          <button type="button" onclick="closeModal()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold">✕</button>
+        </div>
+        <div class="flex flex-wrap gap-2 mb-3">
+          <button type="button" onclick="statsMode='vault'; openStatsModal();" class="px-3 py-1.5 rounded-lg text-xs font-bold ${isVault ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'}">🏆 Tresor-Fortschritt (100k € Ziel)</button>
+          <button type="button" onclick="statsMode='total'; openStatsModal();" class="px-3 py-1.5 rounded-lg text-xs font-bold ${!isVault ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">👁 Individuelles Kapital (Spoiler)</button>
+        </div>
+        ${!isVault ? `<div class="mb-2.5 px-3 py-1.5 rounded-lg bg-red-950/60 border border-red-500/50 text-[11px] text-red-200 font-semibold">⚠ Spoiler-Warnung: Enthält die geheimen Schrottplatz-Handwerte!</div>` : ''}
+        <div class="rounded-xl bg-slate-950 border border-slate-700 p-2 mb-3">
+          <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto">
+            <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#475569" stroke-width="1.5"/>
+            <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h - pad}" stroke="#475569" stroke-width="1.5"/>
+            ${polylines}
+          </svg>
+        </div>
+        <div class="space-y-1.5">
+          ${ranked.map((p, i) => `
+            <div class="flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700/70 text-xs">
+              <span><strong>#${i + 1}</strong> <span style="color:${p.color}" class="font-bold ml-1">${p.name}</span></span>
+              <span class="font-bold">${euro(isVault ? vaultSum(p) : totalWorth(p))}</span>
+            </div>
+          `).join('')}
+        </div>
+      `);
+    }
+
+    function openModal(html, rotateDeg = 0) {
+      const box = document.getElementById('modal-box');
+      box.innerHTML = html;
+      box.style.transform = `rotate(${rotateDeg}deg)`;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.add('hidden');
+    }
+
+    // Init
+    (function init() {
+      renderNameInputs();
+      const saved = loadSavedGame();
+      if (saved) document.getElementById('btn-resume').classList.remove('hidden');
+    })();
+  </script>
+</body>
+</html>
